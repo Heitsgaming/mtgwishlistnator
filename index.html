@@ -100,6 +100,13 @@ section.g h2 .n{font:500 13px var(--font);color:var(--muted);font-variant-numeri
 .modal p{margin:0 0 16px;color:var(--muted);font-size:14px}
 .modal .acts{display:flex;gap:8px;justify-content:flex-end}
 .modal .acts .primary{width:auto;margin:0;padding:10px 16px}
+.sub{font-size:11px;color:var(--muted);margin-top:-2px;overflow-wrap:anywhere}
+h2.hh{font:600 16px var(--font);margin:20px 0 8px}
+.ev{display:flex;flex-wrap:wrap;gap:2px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.ev time{color:var(--muted);font-variant-numeric:tabular-nums}
+.ev .tag{font-weight:600}
+.ev .tag.adquirida{color:var(--ok)}
+.ev .evn{min-width:0;overflow-wrap:anywhere;flex:1 1 100%}
 </style>
 </head>
 <body>
@@ -110,6 +117,7 @@ section.g h2 .n{font:500 13px var(--font);color:var(--muted);font-variant-numeri
     <div class="seg" id="nav" role="group" aria-label="Tela">
       <button type="button" data-s="edit" aria-pressed="true">Editar</button>
       <button type="button" data-s="list" aria-pressed="false">Wishlist</button>
+      <button type="button" data-s="hist" aria-pressed="false">Histórico</button>
     </div>
     <div id="listctl" hidden>
       <div class="seg" id="showseg" role="group" aria-label="Mostrar" style="margin-bottom:8px">
@@ -151,6 +159,10 @@ section.g h2 .n{font:500 13px var(--font);color:var(--muted);font-variant-numeri
       <button type="button" class="btn" id="install">Instalar no celular</button>
       <p class="hint" id="installhint" hidden style="margin:0"></p>
     </div>
+    <div class="row">
+      <button type="button" class="btn" id="archivelist">Arquivar lista e começar outra</button>
+      <button type="button" class="btn" id="clearlist">Apagar lista</button>
+    </div>
   </div>
 
   <div id="screen-list" hidden>
@@ -162,6 +174,10 @@ section.g h2 .n{font:500 13px var(--font);color:var(--muted);font-variant-numeri
       <button type="button" class="btn" id="copysel" hidden></button>
       <button type="button" class="btn" id="resetgot">Devolver todas à wantlist</button>
     </div>
+  </div>
+
+  <div id="screen-hist" hidden>
+    <div id="hist"></div>
   </div>
 </main>
 
@@ -179,7 +195,7 @@ var SK="mtgw-v3", CK="mtgw-cache-v1";
 var CN={W:"Branco",U:"Azul",B:"Preto",R:"Vermelho",G:"Verde",M:"Multicolor",C:"Incolor"};
 var CVAR={W:"--pip-w",U:"--pip-u",B:"--pip-b",R:"--pip-r",G:"--pip-g",M:"--pip-m",C:"--pip-c"};
 var SMALL={de:1,da:1,do:1,dos:1,das:1,the:1,of:1,a:1,o:1,e:1,and:1,in:1,to:1};
-var state={cats:[],got:{},cards:[],built:false,screen:"edit",group:"cat",show:"want",sel:"all",term:"",fixed:[]};
+var state={cats:[],got:{},added:{},log:[],archive:[],cards:[],built:false,screen:"edit",group:"cat",show:"want",sel:"all",term:"",fixed:[]};
 var cache={};
 var $=function(id){return document.getElementById(id)};
 function uid(){return Math.random().toString(36).slice(2,9)}
@@ -187,11 +203,11 @@ function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 function newCat(){return {id:uid(),name:"",text:""}}
 
 function load(){
-  try{var s=JSON.parse(localStorage.getItem(SK)||"null"); if(s){state.cats=s.cats||[];state.got=s.got||{};state.cards=s.cards||[];state.built=!!s.built;}}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem(SK)||"null"); if(s){state.cats=s.cats||[];state.got=s.got||{};state.cards=s.cards||[];state.built=!!s.built;state.added=s.added||{};state.log=s.log||[];state.archive=s.archive||[];var now0=Date.now();state.cards.forEach(function(c){if(!state.added[c.key]) state.added[c.key]=now0;});}}catch(e){}
   try{cache=JSON.parse(localStorage.getItem(CK)||"{}")||{};}catch(e){cache={};}
   if(!state.cats.length) state.cats.push(newCat());
 }
-function save(){ try{localStorage.setItem(SK,JSON.stringify({cats:state.cats,got:state.got,cards:state.cards,built:state.built}));}catch(e){ setStatus("Não consegui guardar neste aparelho (memória cheia ou navegação privada). Copie o backup para não perder a lista.","err"); } }
+function save(){ try{localStorage.setItem(SK,JSON.stringify({cats:state.cats,got:state.got,added:state.added,log:state.log,archive:state.archive,cards:state.cards,built:state.built}));}catch(e){ setStatus("Não consegui guardar neste aparelho (memória cheia ou navegação privada). Copie o backup para não perder a lista.","err"); } }
 function saveCache(){ try{localStorage.setItem(CK,JSON.stringify(cache));}catch(e){} }
 
 /* ---------- leitura do texto ---------- */
@@ -328,6 +344,7 @@ async function build(){
     });
   });
   state.cards=cards; state.built=true;
+  cards.forEach(function(c){ if(!state.added[c.key]){ state.added[c.key]=Date.now(); logEv("adicionada",c); } });
   state.fixed=cards.filter(function(c){return c.from&&c.from.toLowerCase()!==c.name.toLowerCase();}).map(function(c){return c.from+" → "+c.name;});
   save(); btn.disabled=false;
   if(nf.length){
@@ -389,12 +406,17 @@ function makeCard(c){
   b.appendChild(tile); b.appendChild(name);
   b.addEventListener("click",function(){
     if(!state.got[c.key]){
-      ask("Retirar "+c.name+" da wantlist?","Ela vai para as adquiridas.","Retirar",function(){state.got[c.key]=true;save();render();});
+      ask("Retirar "+c.name+" da wantlist?","Ela vai para as adquiridas, com a data de hoje.","Retirar",function(){state.got[c.key]=Date.now();logEv("adquirida",c);save();render();});
     }else{
-      ask("Devolver "+c.name+" para a wantlist?","Ela deixa de aparecer como adquirida.","Devolver",function(){delete state.got[c.key];save();render();});
+      ask("Devolver "+c.name+" para a wantlist?","Ela deixa de aparecer como adquirida.","Devolver",function(){delete state.got[c.key];logEv("devolvida",c);save();render();});
     }
   });
   w.appendChild(b);
+  var sub=document.createElement("div"); sub.className="sub";
+  var gt=gotTs(c.key), ad=state.added[c.key]||0;
+  if(state.got[c.key]) sub.textContent="Adquirida"+(gt?" em "+fdate(gt):"")+((gt&&ad)?" · "+daysBetween(ad,gt)+" d na lista":"");
+  else if(ad) sub.textContent="Na lista desde "+fdate(ad);
+  w.appendChild(sub);
   var a=document.createElement("a"); a.className="lnk"; a.target="_blank"; a.rel="noopener noreferrer"; a.href=ligaUrl(c); a.textContent="Liga ↗";
   w.appendChild(a);
   return w;
@@ -459,7 +481,7 @@ function ligaText(filter){
 }
 function updateNav(){
   Array.prototype.forEach.call($("nav").children,function(b){b.setAttribute("aria-pressed",b.dataset.s===state.screen?"true":"false");});
-  $("screen-edit").hidden=state.screen!=="edit"; $("screen-list").hidden=state.screen!=="list";
+  $("screen-edit").hidden=state.screen!=="edit"; $("screen-list").hidden=state.screen!=="list"; $("screen-hist").hidden=state.screen!=="hist";
   var onList=state.screen==="list";
   $("listctl").hidden=!onList; $("count").hidden=!onList; $("bar").hidden=!onList;
   Array.prototype.forEach.call($("showseg").children,function(b){b.setAttribute("aria-pressed",b.dataset.v===state.show?"true":"false");});
@@ -467,6 +489,7 @@ function updateNav(){
 }
 function render(){
   updateNav();
+  if(state.screen==="hist"){ renderHist(); return; }
   if(state.screen!=="list") return;
   renderChips(); renderCount(); renderList();
   var fx=$("fixnote");
@@ -498,7 +521,7 @@ $("doimport").addEventListener("click",function(){
   var bk=parseBackup(t);
   if(bk){
     ask("Restaurar o backup?","A lista e as cartas adquiridas deste aparelho serão trocadas pelas do backup.","Restaurar",function(){
-      state.cats=bk.cats.length?bk.cats:[newCat()]; state.got=bk.got; state.cards=[]; state.built=false; save(); renderCats();
+      state.cats=bk.cats.length?bk.cats:[newCat()]; state.got=bk.got; state.added=bk.added; state.log=bk.log; var have={}; state.archive.forEach(function(a){have[a.id]=1;}); bk.archive.forEach(function(a){ if(!have[a.id]) state.archive.push(a); }); state.cards=[]; state.built=false; save(); renderCats();
       $("importta").value=""; $("importbox").hidden=true; build();
     });
     return;
@@ -520,14 +543,17 @@ function parseBackup(t){
     var o=JSON.parse(t.slice(i,j+1));
     if(o&&o.app==="Wishlist MTG"&&Array.isArray(o.cats)) return {
       cats:o.cats.map(function(c){return {id:uid(),name:String(c.name||""),text:String(c.text||"")};}),
-      got:(o.got&&typeof o.got==="object")?o.got:{}
+      got:(o.got&&typeof o.got==="object")?o.got:{},
+      added:(o.added&&typeof o.added==="object")?o.added:{},
+      log:Array.isArray(o.log)?o.log:[],
+      archive:Array.isArray(o.archive)?o.archive:[]
     };
   }catch(e){}
   return null;
 }
 $("copybackup").addEventListener("click",function(){
   copy(JSON.stringify({app:"Wishlist MTG",fmt:1,exportadoEm:new Date().toISOString(),
-    cats:state.cats.map(function(c){return {name:c.name,text:c.text};}),got:state.got}),$("copybackup"));
+    cats:state.cats.map(function(c){return {name:c.name,text:c.text};}),got:state.got,added:state.added,log:state.log,archive:state.archive}),$("copybackup"));
 });
 
 /* instalar no celular */
@@ -548,11 +574,108 @@ $("install").addEventListener("click",function(){
   h.textContent=isIOS()?"No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”.":"No Chrome: menu ⋮ e depois “Instalar app” (ou “Adicionar à tela inicial”). Isso só aparece abrindo pelo endereço https do site, não pelo arquivo baixado.";
 });
 
+/* datas, histórico e CSV */
+function pad(n){return n<10?"0"+n:""+n;}
+function iso(ts){ if(!ts) return ""; var d=new Date(ts); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes()); }
+function fdate(ts){ return ts?new Date(ts).toLocaleDateString("pt-BR"):""; }
+function fdt(ts){ return ts?new Date(ts).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""; }
+function daysBetween(a,b){ return Math.max(0,Math.floor((b-a)/864e5)); }
+function gotTs(k){ var v=state.got[k]; return typeof v==="number"?v:0; }
+function logEv(ev,c){ state.log.push({t:Date.now(),ev:ev,key:c.key,name:c.name,cat:c.cat}); if(state.log.length>3000) state.log.splice(0,state.log.length-3000); }
+function csvCell(v){ v=String(v==null?"":v); return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+function csvRows(rows){ return rows.map(function(r){return r.map(csvCell).join(";");}).join("\r\n"); }
+function cardsCsv(){
+  var rows=[["categoria","carta","quantidade","colecao","status","adicionada_em","adquirida_em","dias_ate_adquirir"]];
+  state.cards.forEach(function(c){
+    var g=state.got[c.key], gt=gotTs(c.key), ad=state.added[c.key]||0;
+    rows.push([c.cat,c.name,c.qty,c.set_name,g?"adquirida":"wantlist",iso(ad),iso(gt),(g&&gt&&ad)?daysBetween(ad,gt):""]);
+  });
+  return csvRows(rows);
+}
+var EVN={adicionada:"Adicionada à lista",adquirida:"Adquirida",devolvida:"Devolvida à wantlist"};
+function logCsv(){
+  var rows=[["data","evento","carta","categoria"]];
+  state.log.forEach(function(e){rows.push([iso(e.t),EVN[e.ev]||e.ev,e.name,e.cat]);});
+  return csvRows(rows);
+}
+function download(name,text,btn){
+  var label=btn.dataset.label||btn.textContent; btn.dataset.label=label;
+  try{
+    if(isIOS()){ var f=new File(["﻿"+text],name,{type:"text/csv"}); if(navigator.canShare&&navigator.canShare({files:[f]})){ navigator.share({files:[f],title:name}).catch(function(){}); return; } }
+    var b=new Blob(["﻿"+text],{type:"text/csv;charset=utf-8"}), u=URL.createObjectURL(b), a=document.createElement("a");
+    a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},3000);
+    btn.textContent="Baixado!"; setTimeout(function(){btn.textContent=label;},1800);
+  }catch(e){ copy(text,btn); }
+}
+function stamp(){ return iso(Date.now()).slice(0,10); }
+function mkBtn(label,fn){ var b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent=label; b.addEventListener("click",function(){fn(b);}); return b; }
+function exportBox(label,file,fn){
+  var w=document.createElement("div"); w.className="cat";
+  var t=document.createElement("div"); t.className="meta"; t.textContent=label; w.appendChild(t);
+  var r=document.createElement("div"); r.className="row"; r.style.marginBottom="0";
+  r.appendChild(mkBtn("Copiar CSV",function(b){copy(fn(),b);}));
+  r.appendChild(mkBtn("Baixar CSV",function(b){download(file+"-"+stamp()+".csv",fn(),b);}));
+  w.appendChild(r); return w;
+}
+function renderHist(){
+  var box=$("hist"); box.textContent="";
+  var tot=state.cards.length, got=state.cards.filter(function(c){return state.got[c.key];});
+  var ds=got.map(function(c){var a=state.added[c.key],g=gotTs(c.key); return (a&&g)?daysBetween(a,g):null;}).filter(function(x){return x!==null;});
+  var avg=ds.length?Math.round(ds.reduce(function(s,x){return s+x;},0)/ds.length):null;
+  var sum=document.createElement("p"); sum.className="hint";
+  sum.textContent=got.length+" de "+tot+" cartas adquiridas"+(avg!==null?". Tempo médio na lista até adquirir: "+avg+(avg===1?" dia.":" dias."):".");
+  box.appendChild(sum);
+  box.appendChild(exportBox("Cartas, uma linha por carta, com as datas","wishlist-cartas",cardsCsv));
+  box.appendChild(exportBox("Histórico, um evento por linha","wishlist-historico",logCsv));
+  var h=document.createElement("h2"); h.className="hh"; h.textContent="Histórico"; box.appendChild(h);
+  var evs=state.log.slice(-200).reverse();
+  if(!evs.length){ var e0=document.createElement("div"); e0.className="empty"; e0.textContent="Nenhum evento ainda."; box.appendChild(e0); }
+  else{
+    evs.forEach(function(e){
+      var row=document.createElement("div"); row.className="ev";
+      var tm=document.createElement("time"); tm.textContent=fdt(e.t);
+      var tg=document.createElement("span"); tg.className="tag "+e.ev; tg.textContent=EVN[e.ev]||e.ev;
+      var nm=document.createElement("span"); nm.className="evn"; nm.textContent=e.name+" · "+e.cat;
+      row.appendChild(tm); row.appendChild(tg); row.appendChild(nm); box.appendChild(row);
+    });
+    if(state.log.length>200){ var more=document.createElement("p"); more.className="hint"; more.style.marginTop="8px"; more.textContent="Mostrando os 200 mais recentes. O CSV tem todos."; box.appendChild(more); }
+  }
+  var ah=document.createElement("h2"); ah.className="hh"; ah.textContent="Listas arquivadas"; box.appendChild(ah);
+  if(!state.archive.length){ var p0=document.createElement("p"); p0.className="hint"; p0.textContent="Nenhuma. Use \"Arquivar lista e começar outra\" na tela Editar."; box.appendChild(p0); }
+  state.archive.slice().reverse().forEach(function(a){
+    var w=document.createElement("div"); w.className="cat";
+    var t=document.createElement("div"); t.style.fontWeight="600"; t.textContent=a.name; w.appendChild(t);
+    var m=document.createElement("div"); m.className="meta"; m.textContent=a.got+" de "+a.total+" adquiridas · arquivada em "+fdt(a.at); w.appendChild(m);
+    var r=document.createElement("div"); r.className="row"; r.style.marginBottom="0";
+    r.appendChild(mkBtn("Copiar CSV",function(b){copy(a.csv,b);}));
+    r.appendChild(mkBtn("Baixar CSV",function(b){download("wishlist-"+iso(a.at).slice(0,10)+".csv",a.csv,b);}));
+    r.appendChild(mkBtn("Histórico CSV",function(b){copy(a.logcsv,b);}));
+    r.appendChild(mkBtn("Apagar",function(){
+      ask("Apagar "+a.name+"?","A lista arquivada e o CSV dela serão apagados deste aparelho.","Apagar",function(){
+        state.archive=state.archive.filter(function(x){return x.id!==a.id;}); save(); render();
+      });
+    }));
+    w.appendChild(r); box.appendChild(w);
+  });
+}
+function resetList(){ state.cats=[newCat()]; state.got={}; state.added={}; state.log=[]; state.cards=[]; state.built=false; state.fixed=[]; state.sel="all"; save(); renderCats(); setStatus(""); }
+$("archivelist").addEventListener("click",function(){
+  if(!state.cards.length){ setStatus("Não há lista montada para arquivar.","err"); return; }
+  ask("Arquivar esta lista?","Ela sai da wantlist e fica guardada no Histórico, com as datas e o CSV. Você começa uma lista nova.","Arquivar",function(){
+    var gotN=state.cards.filter(function(c){return state.got[c.key];}).length;
+    state.archive.push({id:uid(),at:Date.now(),name:"Lista de "+fdate(Date.now()),total:state.cards.length,got:gotN,csv:cardsCsv(),logcsv:logCsv()});
+    resetList(); state.screen="hist"; render();
+  });
+});
+$("clearlist").addEventListener("click",function(){
+  ask("Apagar a lista inteira?","Apaga categorias, cartas, adquiridas e histórico desta lista, neste aparelho. Para guardar, use Arquivar ou Copiar backup antes. As listas já arquivadas não são apagadas.","Apagar",function(){ resetList(); render(); });
+});
+
 $("copyall").addEventListener("click",function(){copy(ligaText(null),$("copyall"));});
 $("copysel").addEventListener("click",function(){var id=state.sel; copy(ligaText(function(c){return groupId(c).id===id;}),$("copysel"));});
 $("fixnote").addEventListener("click",function(){state.fixed=[];$("fixnote").hidden=true;});
 $("resetgot").addEventListener("click",function(){
-  ask("Devolver todas à wantlist?","As cartas adquiridas voltam a aparecer como faltantes.","Devolver todas",function(){state.got={};save();render();});
+  ask("Devolver todas à wantlist?","As cartas adquiridas voltam a aparecer como faltantes.","Devolver todas",function(){state.cards.forEach(function(c){ if(state.got[c.key]) logEv("devolvida",c); }); state.got={};save();render();});
 });
 
 load();
