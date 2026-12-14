@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#181b26">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wishlist MTG">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-180.png">
+<title>Wishlist MTG</title>
+<style>
+:root{
+  --bg:#f2f3f7; --surface:#ffffff; --fg:#14161f; --muted:#5d6272; --line:#dcdfe8;
+  --accent:#3552d6; --accent-fg:#ffffff; --ok:#1c9a5f; --ok-fg:#ffffff; --warn-bg:#fff4d6; --warn-fg:#6b4d00; --err-bg:#fde4e4; --err-fg:#7a1c1c;
+  --pip-w:#e8e0bd; --pip-u:#3f84d6; --pip-b:#3d3b46; --pip-r:#d4452e; --pip-g:#2f9a58; --pip-m:#c9a227; --pip-c:#9aa0ae;
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0e1017; --surface:#181b26; --fg:#eceef6; --muted:#9aa0b4; --line:#2a2e3d;
+    --accent:#8ea2ff; --accent-fg:#0e1017; --ok:#3fc283; --ok-fg:#06130c; --warn-bg:#3a2f0c; --warn-fg:#f3d98b; --err-bg:#3d1717; --err-fg:#f5b5b5;
+    --pip-w:#d9d1ad; --pip-b:#6a6877; color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:400 15px/1.45 var(--font);padding-bottom:48px;-webkit-tap-highlight-color:transparent}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:980px;margin:0 auto}
+header{position:sticky;top:0;z-index:9;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+header .wrap{padding-block:10px 8px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font:700 20px/1.1 var(--font);margin:0}
+.count{font:600 14px var(--font);color:var(--muted);font-variant-numeric:tabular-nums}
+.count b{color:var(--ok)}
+.bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--bg);padding:3px;border-radius:10px}
+.seg button{font:600 13px var(--font);padding:8px 6px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;min-width:0}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;font:500 13px var(--font);padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;white-space:nowrap}
+.chip small{color:var(--muted);font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.chip[aria-pressed="true"] small{color:inherit;opacity:.85}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-top:14px}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+.cat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.cat-head{display:flex;gap:8px}
+input[type=text],input[type=search],textarea{font:400 15px var(--font);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%;min-width:0}
+textarea{resize:vertical;min-height:110px;line-height:1.5}
+.meta{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.btn{font:500 14px var(--font);padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+.btn.small{padding:8px 10px;font-size:13px;flex:none}
+.primary{font:600 15px var(--font);padding:13px 16px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-fg);cursor:pointer;width:100%;margin-bottom:12px}
+.primary:disabled{opacity:.6;cursor:default}
+.status{border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;background:var(--warn-bg);color:var(--warn-fg)}
+.status.err{background:var(--err-bg);color:var(--err-fg)}
+.status.ok{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.status ul{margin:6px 0 0;padding-left:20px}
+.tools{display:flex;gap:8px;padding-bottom:4px}
+section.g{padding-top:16px}
+section.g h2{font:600 16px var(--font);margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+section.g h2 .n{font:500 13px var(--font);color:var(--muted);font-variant-numeric:tabular-nums}
+.pips{display:inline-flex;gap:3px}
+.pip{width:11px;height:11px;border-radius:50%;border:1px solid rgba(0,0,0,.25);display:inline-block;flex:none}
+.pip.W{background:var(--pip-w)}.pip.U{background:var(--pip-u)}.pip.B{background:var(--pip-b)}.pip.R{background:var(--pip-r)}.pip.G{background:var(--pip-g)}.pip.M{background:var(--pip-m)}.pip.C{background:var(--pip-c)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px 10px}
+.cw{display:flex;flex-direction:column;gap:2px;min-width:0}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-width:0}
+.card:focus-visible .tile{outline:2px solid var(--accent);outline-offset:2px}
+.tile{position:relative;aspect-ratio:488/680;border-radius:5%/3.6%;overflow:hidden;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;padding:10px;max-width:100%}
+.tile::before{content:"";position:absolute;inset:0;opacity:.28;background:linear-gradient(160deg,var(--c1,var(--pip-c)),var(--c2,var(--c1,var(--pip-c))))}
+.tile .fb{position:relative;font:600 14px/1.2 var(--font);overflow-wrap:anywhere;padding-right:30px}
+.tile .fb2{position:relative;font-size:11px;color:var(--muted)}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+.tile.has-img img{opacity:1}
+.tile.has-img .fb,.tile.has-img .fb2,.tile.has-img::before{display:none}
+.badge{position:absolute;top:7px;right:7px;width:28px;height:28px;border-radius:50%;background:rgba(20,22,31,.55);border:2px solid #fff;display:grid;place-items:center;color:transparent;z-index:2}
+.badge svg{width:16px;height:16px}
+.card[aria-pressed="true"] .badge{background:var(--ok);color:var(--ok-fg);border-color:var(--ok-fg)}
+.card[aria-pressed="true"] .tile{border-color:var(--ok)}
+.card[aria-pressed="true"] .tile img,.card[aria-pressed="true"] .tile::before,.card[aria-pressed="true"] .fb{filter:grayscale(.8) brightness(.75)}
+.name{font:500 13px/1.25 var(--font);overflow-wrap:anywhere}
+.lnk{font-size:12px;color:var(--accent);text-decoration:none;padding:4px 0;align-self:flex-start}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+.foot{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding-top:28px}
+.foot .btn{color:var(--muted)}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,12,18,.6);display:grid;place-items:center;padding:16px}
+.modal .box{background:var(--surface);color:var(--fg);border-radius:14px;padding:18px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.modal h3{margin:0 0 6px;font:600 17px/1.3 var(--font);overflow-wrap:anywhere}
+.modal p{margin:0 0 16px;color:var(--muted);font-size:14px}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end}
+.modal .acts .primary{width:auto;margin:0;padding:10px 16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>Wishlist MTG</h1><div class="count" id="count" hidden></div></div>
+    <div class="bar" id="bar" hidden><i id="barfill"></i></div>
+    <div class="seg" id="nav" role="group" aria-label="Tela">
+      <button type="button" data-s="edit" aria-pressed="true">Editar</button>
+      <button type="button" data-s="list" aria-pressed="false">Wishlist</button>
+    </div>
+    <div id="listctl" hidden>
+      <div class="seg" id="showseg" role="group" aria-label="Mostrar" style="margin-bottom:8px">
+        <button type="button" data-v="want" aria-pressed="true">Wantlist</button>
+        <button type="button" data-v="all" aria-pressed="false">Todas</button>
+        <button type="button" data-v="got" aria-pressed="false">Adquiridas</button>
+      </div>
+      <div class="seg" id="groupseg" role="group" aria-label="Agrupar por" style="margin-bottom:8px">
+        <button type="button" data-v="cat" aria-pressed="true">Categoria</button>
+        <button type="button" data-v="coll" aria-pressed="false">Coleção</button>
+        <button type="button" data-v="color" aria-pressed="false">Cor</button>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="Filtro"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="screen-edit">
+    <p class="hint">Dê um nome à categoria (comandante, coleção, deck, o que quiser) e cole as cartas, uma por linha. Pode pôr quantidade na frente, como "2 Sol Ring". Nomes em inglês.</p>
+    <div id="cats"></div>
+    <div class="row">
+      <button type="button" class="btn" id="addcat">+ Categoria</button>
+      <button type="button" class="btn" id="toggleimport">Colar do bloco de notas</button>
+    </div>
+    <div id="importbox" hidden class="cat">
+      <p class="hint" style="margin:0">Cole tudo de uma vez. Uma linha em MAIÚSCULAS, começando com # ou terminando com : vira o nome de uma categoria. As linhas seguintes são as cartas. Também aceita um backup copiado pelo botão "Copiar backup".</p>
+      <textarea id="importta" rows="8" aria-label="Lista completa" placeholder="MEU COMANDANTE&#10;Sol Ring&#10;Arcane Signet&#10;&#10;OUTRO DECK&#10;2 Lightning Bolt"></textarea>
+      <div class="row" style="margin:0"><button type="button" class="btn" id="doimport">Adicionar à lista</button></div>
+    </div>
+    <button type="button" class="primary" id="build">Buscar na Scryfall e montar</button>
+    <div class="status" id="status" hidden role="status"></div>
+    <div class="row">
+      <button type="button" class="btn" id="copytext">Copiar lista como texto</button>
+      <button type="button" class="btn" id="copybackup">Copiar backup</button>
+    </div>
+    <div class="cat" id="installbox" hidden>
+      <div class="status" id="iosnote" hidden>No iPhone, sem instalar, o Safari pode apagar a lista se o app ficar 7 dias sem ser aberto. Instale e guarde um backup.</div>
+      <button type="button" class="btn" id="install">Instalar no celular</button>
+      <p class="hint" id="installhint" hidden style="margin:0"></p>
+    </div>
+  </div>
+
+  <div id="screen-list" hidden>
+    <div class="status ok" id="fixnote" hidden></div>
+    <div class="tools"><input type="search" id="q" placeholder="Buscar carta" autocomplete="off" aria-label="Buscar carta"></div>
+    <div id="list"></div>
+    <div class="foot">
+      <button type="button" class="btn" id="copyall">Copiar faltantes p/ LigaMagic</button>
+      <button type="button" class="btn" id="copysel" hidden></button>
+      <button type="button" class="btn" id="resetgot">Devolver todas à wantlist</button>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <h3 id="mt"></h3><p id="mb"></p>
+    <div class="acts"><button type="button" class="btn" id="mno">Cancelar</button><button type="button" class="primary" id="myes"></button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+var SK="mtgw-v3", CK="mtgw-cache-v1";
+var CN={W:"Branco",U:"Azul",B:"Preto",R:"Vermelho",G:"Verde",M:"Multicolor",C:"Incolor"};
+var CVAR={W:"--pip-w",U:"--pip-u",B:"--pip-b",R:"--pip-r",G:"--pip-g",M:"--pip-m",C:"--pip-c"};
+var SMALL={de:1,da:1,do:1,dos:1,das:1,the:1,of:1,a:1,o:1,e:1,and:1,in:1,to:1};
+var state={cats:[],got:{},cards:[],built:false,screen:"edit",group:"cat",show:"want",sel:"all",term:"",fixed:[]};
+var cache={};
+var $=function(id){return document.getElementById(id)};
+function uid(){return Math.random().toString(36).slice(2,9)}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function newCat(){return {id:uid(),name:"",text:""}}
+
+function load(){
+  try{var s=JSON.parse(localStorage.getItem(SK)||"null"); if(s){state.cats=s.cats||[];state.got=s.got||{};state.cards=s.cards||[];state.built=!!s.built;}}catch(e){}
+  try{cache=JSON.parse(localStorage.getItem(CK)||"{}")||{};}catch(e){cache={};}
+  if(!state.cats.length) state.cats.push(newCat());
+}
+function save(){ try{localStorage.setItem(SK,JSON.stringify({cats:state.cats,got:state.got,cards:state.cards,built:state.built}));}catch(e){ setStatus("Não consegui guardar neste aparelho (memória cheia ou navegação privada). Copie o backup para não perder a lista.","err"); } }
+function saveCache(){ try{localStorage.setItem(CK,JSON.stringify(cache));}catch(e){} }
+
+/* ---------- leitura do texto ---------- */
+function titleCase(s){
+  return s.toLowerCase().split(" ").map(function(w,i){ if(!w) return w; if(i>0&&SMALL[w]) return w; return w.charAt(0).toUpperCase()+w.slice(1); }).join(" ");
+}
+function isHeader(l){
+  if(/^#/.test(l)) return l.replace(/^#+\s*/,"").replace(/:\s*$/,"").trim()||"Sem nome";
+  if(/:\s*$/.test(l)) return l.replace(/:\s*$/,"").trim()||"Sem nome";
+  if(l.length>1 && l===l.toUpperCase() && l!==l.toLowerCase()) return titleCase(l);
+  return null;
+}
+function parseLine(raw){
+  var l=raw.trim(); if(!l||/^(\/\/|#)/.test(l)) return null;
+  var q=1, m=l.match(/^(\d{1,2})\s*[xX]?\s+(.+)$/);
+  if(m){q=parseInt(m[1],10)||1; l=m[2];}
+  l=l.replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+\S+)?\s*$/,"").trim();
+  return l?{name:l,qty:q}:null;
+}
+function parseCat(cat){
+  var map={},order=[];
+  cat.text.split(/\r?\n/).forEach(function(raw){
+    var e=parseLine(raw); if(!e) return; var k=e.name.toLowerCase();
+    if(map[k]) map[k].qty+=e.qty; else {map[k]=e; order.push(k);}
+  });
+  return order.map(function(k){return map[k]});
+}
+function importText(t){
+  var cats=[],cur=null;
+  t.split(/\r?\n/).forEach(function(raw){
+    var l=raw.trim(); if(!l) return;
+    var h=isHeader(l);
+    if(h!==null){cur={id:uid(),name:h,lines:[]};cats.push(cur);return;}
+    if(!cur){cur={id:uid(),name:"Sem categoria",lines:[]};cats.push(cur);}
+    cur.lines.push(l);
+  });
+  return cats.map(function(c){return {id:c.id,name:c.name,text:c.lines.join("\n")}});
+}
+
+/* ---------- confirmação ---------- */
+var onYes=null;
+function ask(title,body,yesLabel,fn){
+  $("mt").textContent=title; $("mb").textContent=body; $("myes").textContent=yesLabel; onYes=fn;
+  $("modal").hidden=false; $("mno").focus();
+}
+function closeAsk(){ $("modal").hidden=true; onYes=null; }
+$("mno").addEventListener("click",closeAsk);
+$("myes").addEventListener("click",function(){ var f=onYes; closeAsk(); if(f) f(); });
+$("modal").addEventListener("click",function(e){ if(e.target===$("modal")) closeAsk(); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!$("modal").hidden) closeAsk(); });
+
+/* ---------- tela de edição ---------- */
+function updateMeta(cat,el){ var n=parseCat(cat).length; el.textContent=n+(n===1?" carta":" cartas"); }
+function renderCats(){
+  var box=$("cats"); box.textContent="";
+  state.cats.forEach(function(cat){
+    var w=document.createElement("div"); w.className="cat";
+    var h=document.createElement("div"); h.className="cat-head";
+    var inp=document.createElement("input"); inp.type="text"; inp.id="cn-"+cat.id; inp.value=cat.name;
+    inp.placeholder="Nome da categoria"; inp.setAttribute("aria-label","Nome da categoria");
+    inp.addEventListener("input",function(){cat.name=inp.value;save();});
+    var rm=document.createElement("button"); rm.type="button"; rm.className="btn small"; rm.textContent="Remover";
+    rm.addEventListener("click",function(){
+      ask("Remover a categoria "+(cat.name||"sem nome")+"?","As cartas digitadas nela serão apagadas.","Remover",function(){
+        state.cats.splice(state.cats.indexOf(cat),1); if(!state.cats.length) state.cats.push(newCat()); save(); renderCats();
+      });
+    });
+    h.appendChild(inp); h.appendChild(rm);
+    var ta=document.createElement("textarea"); ta.id="ct-"+cat.id; ta.value=cat.text;
+    ta.placeholder="Uma carta por linha\nEx.:\nSol Ring\n2 Lightning Bolt"; ta.setAttribute("aria-label","Cartas da categoria");
+    var meta=document.createElement("div"); meta.className="meta"; updateMeta(cat,meta);
+    ta.addEventListener("input",function(){cat.text=ta.value;updateMeta(cat,meta);save();});
+    w.appendChild(h); w.appendChild(ta); w.appendChild(meta); box.appendChild(w);
+  });
+}
+function setStatus(msg,kind,list){
+  var s=$("status"); s.textContent=""; s.className="status"+(kind?" "+kind:"");
+  if(!msg){s.hidden=true;return;} s.hidden=false;
+  var p=document.createElement("div"); p.textContent=msg; s.appendChild(p);
+  if(list&&list.length){var ul=document.createElement("ul"); list.forEach(function(t){var li=document.createElement("li");li.textContent=t;ul.appendChild(li);}); s.appendChild(ul);}
+}
+
+/* ---------- Scryfall ---------- */
+function norm(d){
+  var f=d.card_faces&&d.card_faces[0];
+  var cols=d.colors||(f&&f.colors)||[];
+  var iu=d.image_uris||(f&&f.image_uris)||{};
+  return {name:d.name,colors:cols.join(""),set_name:d.set_name||"",img:iu.normal||iu.large||"",uri:d.scryfall_uri||""};
+}
+async function lookup(names,progress){
+  var chunks=[]; for(var i=0;i<names.length;i+=75) chunks.push(names.slice(i,i+75));
+  var notFound=[];
+  for(var ci=0;ci<chunks.length;ci++){
+    var r=await fetch("https://api.scryfall.com/cards/collection",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify({identifiers:chunks[ci].map(function(n){return {name:n};})})});
+    if(!r.ok) throw new Error("A Scryfall respondeu com erro "+r.status+".");
+    var j=await r.json(), by={};
+    (j.data||[]).forEach(function(d){var n=norm(d); by[d.name.toLowerCase()]=n; by[d.name.split(" // ")[0].toLowerCase()]=n;});
+    chunks[ci].forEach(function(q){var hit=by[q.toLowerCase()]; if(hit) cache[q.toLowerCase()]=hit; else notFound.push(q);});
+    progress("Buscando cartas... "+Math.min((ci+1)*75,names.length)+"/"+names.length);
+    await sleep(120);
+  }
+  var still=[];
+  for(var k=0;k<notFound.length;k++){
+    var q=notFound[k]; progress("Tentando corrigir nomes... "+(k+1)+"/"+notFound.length);
+    await sleep(120);
+    var r2=await fetch("https://api.scryfall.com/cards/named?fuzzy="+encodeURIComponent(q),{headers:{Accept:"application/json"}});
+    if(r2.ok){var d=await r2.json(); var n=norm(d); n.from=q; cache[q.toLowerCase()]=n;}
+    else if(r2.status===404) still.push(q);
+    else throw new Error("A Scryfall respondeu com erro "+r2.status+".");
+  }
+  return still;
+}
+async function build(){
+  var btn=$("build"), need=[], seen={}, total=0;
+  state.cats.forEach(function(c){parseCat(c).forEach(function(e){total++; var k=e.name.toLowerCase(); if(!cache[k]&&!seen[k]){seen[k]=1;need.push(e.name);}});});
+  if(!total){setStatus("Adicione pelo menos uma carta.","err");return;}
+  btn.disabled=true; setStatus("Buscando cartas...","ok");
+  var failed=[];
+  try{
+    if(need.length) failed=await lookup(need,function(m){setStatus(m,"ok");});
+  }catch(e){
+    saveCache(); btn.disabled=false;
+    setStatus((e&&e.message?e.message:"Falha de rede.")+" Confira a internet e toque em montar de novo. O que já foi achado fica guardado.","err"); return;
+  }
+  saveCache();
+  var cards=[], nf=[];
+  state.cats.forEach(function(cat){
+    var cn=cat.name.trim()||"Sem nome";
+    parseCat(cat).forEach(function(e){
+      var c=cache[e.name.toLowerCase()];
+      if(!c){nf.push(cn+": "+e.name);return;}
+      cards.push({key:cn+"|"+c.name.toLowerCase(),cat:cn,qty:e.qty,q:e.name,name:c.name,colors:c.colors,set_name:c.set_name,img:c.img,uri:c.uri,from:c.from||""});
+    });
+  });
+  state.cards=cards; state.built=true;
+  state.fixed=cards.filter(function(c){return c.from&&c.from.toLowerCase()!==c.name.toLowerCase();}).map(function(c){return c.from+" → "+c.name;});
+  save(); btn.disabled=false;
+  if(nf.length){
+    setStatus(nf.length+" carta(s) não encontrada(s). Confira o nome em inglês (cartas de dois lados aceitam o nome completo com //). As outras já estão na aba Wishlist.","err",nf);
+    updateNav(); return;
+  }
+  setStatus("");
+  state.screen="list"; state.sel="all"; render();
+}
+
+/* ---------- tela da wishlist ---------- */
+function colorGroup(c){var s=c.colors||""; if(!s) return "C"; return s.length>1?"M":s;}
+function groupId(c){
+  if(state.group==="cat") return {id:c.cat,label:c.cat};
+  if(state.group==="coll"){var n=c.set_name||"Sem coleção"; return {id:n,label:n};}
+  var g=colorGroup(c); return {id:g,label:CN[g]};
+}
+function groups(){
+  var map={},order=[];
+  state.cards.forEach(function(c){var g=groupId(c); if(!map[g.id]){map[g.id]={id:g.id,label:g.label,items:[]};order.push(g.id);} map[g.id].items.push(c);});
+  if(state.group==="color") order=["W","U","B","R","G","M","C"].filter(function(k){return map[k];});
+  else if(state.group==="coll") order.sort(function(a,b){return map[b].items.length-map[a].items.length;});
+  return order.map(function(k){return map[k];});
+}
+function pips(s){
+  var w=document.createElement("span"); w.className="pips";
+  var i=document.createElement("i"); i.className="pip "+s; w.appendChild(i); return w;
+}
+function vis(c){
+  var g=!!state.got[c.key];
+  if(state.show==="want"&&g) return false;
+  if(state.show==="got"&&!g) return false;
+  if(state.sel!=="all"&&groupId(c).id!==state.sel) return false;
+  if(state.term&&(c.name+" "+c.q).toLowerCase().indexOf(state.term)<0) return false;
+  return true;
+}
+function ligaUrl(c){return "https://www.ligamagic.com.br/?view=cards/search&card="+encodeURIComponent(c.name.split(" // ")[0]);}
+function imgUrl(c){return c.img||("https://api.scryfall.com/cards/named?format=image&version=normal&exact="+encodeURIComponent(c.name));}
+
+function makeCard(c){
+  var got=!!state.got[c.key];
+  var w=document.createElement("div"); w.className="cw";
+  var b=document.createElement("button"); b.type="button"; b.className="card"; b.setAttribute("aria-pressed",got?"true":"false");
+  var tile=document.createElement("div"); tile.className="tile";
+  var cg=colorGroup(c), first=c.colors?c.colors.charAt(0):"C", second=c.colors&&c.colors.length>1?c.colors.charAt(1):first;
+  tile.style.setProperty("--c1","var("+CVAR[cg==="M"?first:cg]+")");
+  tile.style.setProperty("--c2","var("+CVAR[cg==="M"?second:cg]+")");
+  var fb=document.createElement("div"); fb.className="fb"; fb.textContent=c.name;
+  var fb2=document.createElement("div"); fb2.className="fb2"; fb2.textContent=c.set_name;
+  var img=new Image(); img.alt=c.name; img.decoding="async"; img.loading="lazy";
+  img.onload=function(){tile.classList.add("has-img");};
+  var tries=0;
+  img.onerror=function(){ if(tries>=3) return; tries++; setTimeout(function(){var u=imgUrl(c); img.src=u+(u.indexOf("?")<0?"?":"&")+"r="+tries;},1000*tries+Math.floor(Math.random()*700)); };
+  img.src=imgUrl(c);
+  var badge=document.createElement("span"); badge.className="badge";
+  badge.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  tile.appendChild(fb); tile.appendChild(fb2); tile.appendChild(img); tile.appendChild(badge);
+  var name=document.createElement("div"); name.className="name"; name.textContent=(c.qty>1?c.qty+"× ":"")+c.name;
+  b.appendChild(tile); b.appendChild(name);
+  b.addEventListener("click",function(){
+    if(!state.got[c.key]){
+      ask("Retirar "+c.name+" da wantlist?","Ela vai para as adquiridas.","Retirar",function(){state.got[c.key]=true;save();render();});
+    }else{
+      ask("Devolver "+c.name+" para a wantlist?","Ela deixa de aparecer como adquirida.","Devolver",function(){delete state.got[c.key];save();render();});
+    }
+  });
+  w.appendChild(b);
+  var a=document.createElement("a"); a.className="lnk"; a.target="_blank"; a.rel="noopener noreferrer"; a.href=ligaUrl(c); a.textContent="Liga ↗";
+  w.appendChild(a);
+  return w;
+}
+
+function renderChips(){
+  var gs=groups(), box=$("chips"); box.textContent="";
+  var done=state.cards.filter(function(c){return state.got[c.key];}).length;
+  function chip(label,count,id,pipKey){
+    var b=document.createElement("button"); b.type="button"; b.className="chip"; b.setAttribute("aria-pressed",state.sel===id?"true":"false");
+    if(pipKey) b.appendChild(pips(pipKey));
+    var t=document.createElement("span"); t.textContent=label; b.appendChild(t);
+    var s=document.createElement("small"); s.textContent=count; b.appendChild(s);
+    b.addEventListener("click",function(){state.sel=id;render();});
+    box.appendChild(b);
+  }
+  chip("Todas",done+"/"+state.cards.length,"all",null);
+  gs.forEach(function(g){
+    var d=g.items.filter(function(c){return state.got[c.key];}).length;
+    chip(g.label,d+"/"+g.items.length,g.id,state.group==="color"?g.id:null);
+  });
+}
+function renderCount(){
+  var done=state.cards.filter(function(c){return state.got[c.key];}).length, tot=state.cards.length;
+  var el=$("count"); el.textContent="";
+  var b=document.createElement("b"); b.textContent=done; el.appendChild(b);
+  el.appendChild(document.createTextNode(" / "+tot+" adquiridas"));
+  $("barfill").style.width=(tot?done/tot*100:0)+"%";
+}
+function renderList(){
+  var list=$("list"); list.textContent=""; var any=false;
+  groups().forEach(function(g){
+    var items=g.items.filter(vis); if(!items.length) return; any=true;
+    var sec=document.createElement("section"); sec.className="g";
+    var h=document.createElement("h2");
+    if(state.group==="color") h.appendChild(pips(g.id));
+    var t=document.createElement("span"); t.textContent=g.label; h.appendChild(t);
+    var n=document.createElement("span"); n.className="n";
+    n.textContent=g.items.filter(function(c){return state.got[c.key];}).length+"/"+g.items.length; h.appendChild(n);
+    sec.appendChild(h);
+    var grid=document.createElement("div"); grid.className="grid";
+    items.forEach(function(c){grid.appendChild(makeCard(c));});
+    sec.appendChild(grid); list.appendChild(sec);
+  });
+  if(!any){
+    var e=document.createElement("div"); e.className="empty";
+    if(!state.cards.length) e.textContent="Monte a lista na aba Editar.";
+    else if(state.term||state.sel!=="all") e.textContent="Nenhuma carta com esse filtro.";
+    else if(state.show==="want") e.textContent="Você adquiriu todas as cartas.";
+    else if(state.show==="got") e.textContent="Nenhuma carta adquirida ainda.";
+    else e.textContent="Nenhuma carta.";
+    list.appendChild(e);
+  }
+}
+function ligaText(filter){
+  var m={},order=[];
+  state.cards.forEach(function(c){
+    if(state.got[c.key]||(filter&&!filter(c))) return;
+    if(!m[c.name]){m[c.name]=0;order.push(c.name);} m[c.name]+=c.qty;
+  });
+  return order.map(function(n){return m[n]+" "+n;}).join("\n");
+}
+function updateNav(){
+  Array.prototype.forEach.call($("nav").children,function(b){b.setAttribute("aria-pressed",b.dataset.s===state.screen?"true":"false");});
+  $("screen-edit").hidden=state.screen!=="edit"; $("screen-list").hidden=state.screen!=="list";
+  var onList=state.screen==="list";
+  $("listctl").hidden=!onList; $("count").hidden=!onList; $("bar").hidden=!onList;
+  Array.prototype.forEach.call($("showseg").children,function(b){b.setAttribute("aria-pressed",b.dataset.v===state.show?"true":"false");});
+  Array.prototype.forEach.call($("groupseg").children,function(b){b.setAttribute("aria-pressed",b.dataset.v===state.group?"true":"false");});
+}
+function render(){
+  updateNav();
+  if(state.screen!=="list") return;
+  renderChips(); renderCount(); renderList();
+  var fx=$("fixnote");
+  if(state.fixed.length){fx.hidden=false; fx.textContent="Nomes corrigidos: "+state.fixed.join("; ")+". Toque aqui para fechar.";} else fx.hidden=true;
+  var cs=$("copysel");
+  if(state.sel!=="all"){cs.hidden=false; cs.textContent="Copiar faltantes de “"+(state.group==="color"?CN[state.sel]||state.sel:state.sel)+"”";} else cs.hidden=true;
+}
+
+/* ---------- copiar ---------- */
+function copy(text,btn){
+  var label=btn.dataset.label||btn.textContent; btn.dataset.label=label;
+  function done(ok){btn.textContent=ok?"Copiado!":"Não deu para copiar"; setTimeout(function(){btn.textContent=label;},1800);}
+  function fallback(){
+    var ta=document.createElement("textarea"); ta.value=text; ta.style.cssText="position:fixed;opacity:0;top:0;left:0";
+    document.body.appendChild(ta); ta.select(); var ok=false; try{ok=document.execCommand("copy");}catch(e){} ta.remove(); done(ok);
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){done(true);},fallback); else fallback();
+}
+
+/* ---------- eventos ---------- */
+$("nav").addEventListener("click",function(e){var b=e.target.closest("button"); if(!b) return; state.screen=b.dataset.s; render();});
+$("showseg").addEventListener("click",function(e){var b=e.target.closest("button"); if(!b) return; state.show=b.dataset.v; render();});
+$("groupseg").addEventListener("click",function(e){var b=e.target.closest("button"); if(!b) return; state.group=b.dataset.v; state.sel="all"; render();});
+$("q").addEventListener("input",function(e){state.term=e.target.value.trim().toLowerCase(); renderList();});
+$("addcat").addEventListener("click",function(){state.cats.push(newCat());save();renderCats();var l=state.cats[state.cats.length-1];var el=$("cn-"+l.id); if(el) el.focus();});
+$("toggleimport").addEventListener("click",function(){$("importbox").hidden=!$("importbox").hidden;});
+$("doimport").addEventListener("click",function(){
+  var t=$("importta").value; if(!t.trim()) return;
+  var bk=parseBackup(t);
+  if(bk){
+    ask("Restaurar o backup?","A lista e as cartas adquiridas deste aparelho serão trocadas pelas do backup.","Restaurar",function(){
+      state.cats=bk.cats.length?bk.cats:[newCat()]; state.got=bk.got; state.cards=[]; state.built=false; save(); renderCats();
+      $("importta").value=""; $("importbox").hidden=true; build();
+    });
+    return;
+  }
+  var cats=importText(t); if(!cats.length) return;
+  if(state.cats.length===1&&!state.cats[0].name.trim()&&!state.cats[0].text.trim()) state.cats=[];
+  state.cats=state.cats.concat(cats); save(); renderCats();
+  $("importta").value=""; $("importbox").hidden=true;
+  setStatus(cats.length+" categoria(s) adicionada(s). Toque em montar para buscar as cartas.","ok");
+});
+$("build").addEventListener("click",build);
+$("copytext").addEventListener("click",function(){
+  var t=state.cats.filter(function(c){return c.text.trim();}).map(function(c){return "# "+(c.name.trim()||"Sem nome")+"\n"+c.text.trim();}).join("\n\n");
+  copy(t,$("copytext"));
+});
+function parseBackup(t){
+  var i=t.indexOf("{"), j=t.lastIndexOf("}"); if(i<0||j<i) return null;
+  try{
+    var o=JSON.parse(t.slice(i,j+1));
+    if(o&&o.app==="Wishlist MTG"&&Array.isArray(o.cats)) return {
+      cats:o.cats.map(function(c){return {id:uid(),name:String(c.name||""),text:String(c.text||"")};}),
+      got:(o.got&&typeof o.got==="object")?o.got:{}
+    };
+  }catch(e){}
+  return null;
+}
+$("copybackup").addEventListener("click",function(){
+  copy(JSON.stringify({app:"Wishlist MTG",fmt:1,exportadoEm:new Date().toISOString(),
+    cats:state.cats.map(function(c){return {name:c.name,text:c.text};}),got:state.got}),$("copybackup"));
+});
+
+/* instalar no celular */
+var installEv=null;
+function isInstalled(){return window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);}
+function isIOS(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function updateInstall(){
+  var box=$("installbox");
+  if(isInstalled()){box.hidden=true;return;}
+  box.hidden=false; $("iosnote").hidden=!isIOS();
+  $("install").textContent=installEv?"Instalar o app no celular":"Como instalar no celular";
+}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();installEv=e;updateInstall();});
+window.addEventListener("appinstalled",function(){installEv=null;updateInstall();});
+$("install").addEventListener("click",function(){
+  if(installEv){installEv.prompt(); installEv.userChoice.then(function(){installEv=null;updateInstall();}); return;}
+  var h=$("installhint"); h.hidden=false;
+  h.textContent=isIOS()?"No Safari: toque em Compartilhar e depois em “Adicionar à Tela de Início”.":"No Chrome: menu ⋮ e depois “Instalar app” (ou “Adicionar à tela inicial”). Isso só aparece abrindo pelo endereço https do site, não pelo arquivo baixado.";
+});
+
+$("copyall").addEventListener("click",function(){copy(ligaText(null),$("copyall"));});
+$("copysel").addEventListener("click",function(){var id=state.sel; copy(ligaText(function(c){return groupId(c).id===id;}),$("copysel"));});
+$("fixnote").addEventListener("click",function(){state.fixed=[];$("fixnote").hidden=true;});
+$("resetgot").addEventListener("click",function(){
+  ask("Devolver todas à wantlist?","As cartas adquiridas voltam a aparecer como faltantes.","Devolver todas",function(){state.got={};save();render();});
+});
+
+load();
+try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+if(state.built&&state.cards.length) state.screen="list";
+renderCats(); render(); updateInstall();
+if("serviceWorker" in navigator&&window.isSecureContext&&location.protocol!=="file:"){ try{ navigator.serviceWorker.register("sw.js").catch(function(){}); }catch(e){} }
+})();
+</script>
+</body>
+</html>
